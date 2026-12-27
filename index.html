@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Rocket League Radio</title>
+<meta name="description" content="Every song in the Rocket League playlists, with Spotify links.">
+<link rel="stylesheet" href="pico.min.css">
+<style>
+  :root { --pico-font-size: 100%; --blue: #0b4fd8; --orange: #ff7a1a; --ink: #0a1533; }
+  body {
+    --pico-primary: light-dark(var(--blue), #7fb0ff);
+    --pico-primary-hover: light-dark(#083a9f, #a9caff);
+    --pico-table-row-stripped-background-color: light-dark(#f1f5fe, #1a202d);
+    --pico-mark-background-color: var(--orange);
+    --pico-mark-color: var(--ink);
+  }
+
+  /* Header: blue vs. orange */
+  body > header { padding: 0; background: var(--blue); color: #fff; }
+  h1 { --pico-color: #fff; --pico-font-size: clamp(2.2rem, 5vw, 3.5rem); font-weight: 900; font-style: italic; line-height: 1; }
+  dl { display: flex; gap: 2rem; margin: 0; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { color: #dbe6ff; font-weight: normal; }
+  dd { margin: 0; color: #fff; font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+  .intro { padding-block: 2rem; }
+  .opening { padding-block: 1.5rem; background: var(--orange); color: var(--ink); }
+  .opening p { margin: 0; color: inherit; }
+  .opening strong { display: block; font-size: 1.6rem; line-height: 1.2; color: inherit; }
+  .opening a { --pico-color: #fff; --pico-background-color: var(--ink); --pico-border-color: var(--ink); margin-top: .75rem; }
+
+  [role="button"] { padding: .3rem .8rem; }
+  mark { font-size: .8em; border-radius: var(--pico-border-radius); white-space: nowrap; }
+  article h2, article table { margin: 0; }
+  article table { table-layout: fixed; }
+  th:first-child { width: 50%; }
+  th:last-child { width: 7rem; }
+  td { overflow-wrap: break-word; }
+  td:last-child { text-align: right; }
+
+  /* Playlist menu */
+  aside nav { display: block; }
+  #nav ul { margin: 0; padding: 0; }
+  aside li { padding: 0; }
+  aside li a { display: flex; align-items: baseline; gap: 1rem; margin: 0; padding: .35rem .75rem; line-height: 1.35; text-decoration: none; color: var(--pico-contrast); }
+  aside li a span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  aside li:nth-child(odd) a { background: var(--pico-table-row-stripped-background-color); }
+  aside li a:hover { background: light-dark(#cfdefc, #2a3a5e); color: var(--pico-contrast); }
+  aside li:nth-child(n) a[aria-current="true"] { background: var(--blue); color: #fff; font-weight: bold; }
+
+  @media (min-width: 1024px) {
+    body > header { overflow: clip; }
+    .split { display: grid; grid-template-columns: 62fr 38fr; }
+    .intro { padding-block: 3rem; }
+    .opening:not([hidden]) { position: relative; isolation: isolate; display: grid; align-content: center; justify-items: start; padding-left: 7rem; background: none; }
+    .opening::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw 0 0; background: var(--orange); clip-path: polygon(4rem 0, 100% 0, 100% 100%, 0 100%); }
+
+    /* Both columns scroll with the page; the shorter one stops at its end (--height is set below) */
+    .sidebar { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+    .sidebar > * { position: sticky; top: min(0px, 100vh - var(--height, 0px)); }
+    aside { padding-block: 1rem; }
+    article { margin-block: 1rem; }
+    summary { display: none; }
+  }
+  @media (max-width: 1023px) {
+    article table { width: calc(100% + 2 * var(--pico-block-spacing-horizontal)); margin-inline: calc(-1 * var(--pico-block-spacing-horizontal)); }
+    .split { padding: 0; }
+    .split > * { padding-inline: var(--pico-spacing); }
+  }
+  @media (max-width: 575px) {
+    th:first-child { width: auto; }
+    th:last-child { width: 6.1rem; }
+    th, td { padding-inline: .4rem; }
+    :is(th, td):first-child { padding-left: 1rem; }
+    :is(th, td):last-child { padding-right: 1rem; }
+    td [role="button"] { padding-inline: .6rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="container split">
+    <div class="intro">
+      <h1>Rocket League Radio</h1>
+      <dl>
+        <div><dt>Songs</dt><dd id="songs">…</dd></div>
+        <div><dt>Playlists</dt><dd id="playlists">…</dd></div>
+        <div><dt>Last update</dt><dd><time id="date">…</time></dd></div>
+      </dl>
+    </div>
+    <div class="opening" id="opening" hidden></div>
+  </div>
+</header>
+
+<main class="container sidebar" id="content">
+  <aside>
+    <input type="search" id="search" placeholder="Song or artist" aria-label="Search for a song or artist">
+    <details id="menu">
+      <summary>Playlists</summary>
+      <nav id="nav"></nav>
+    </details>
+  </aside>
+  <article aria-live="polite">
+    <header><h2 id="title">Loading …</h2></header>
+    <table class="striped">
+      <thead><tr><th>Title</th><th>Artist</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </article>
+</main>
+
+<footer class="container">
+  <small>Unofficial fan site, not affiliated with Psyonix or Epic Games.</small>
+</footer>
+
+<script src="playlists.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+const { config_date, opening, playlists } = data;
+
+// Songs that are not live yet have no title, only their internal name
+const title = song => (song.title ?? song.id).replaceAll(':star:', '★').replaceAll(':heart:', '♥');
+const artist = song => song.artist ?? '–';
+const label = { opening: 'Opening song', not_live: 'Not live yet' };
+
+function button(song, style = 'outline') {
+  const words = song.title ? `${song.artist} ${title(song)}`
+    : song.id.replaceAll('_', ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+  const url = song.url ?? `https://open.spotify.com/search/${encodeURIComponent(words)}`;
+  return `<a role="button" class="${style}" href="${escape(url)}" target="_blank" rel="noopener">${song.url ? 'Spotify' : 'Search'}</a>`;
+}
+
+const link = (list, name = escape(list.name)) => `<a href="#${escape(list.id)}">${name}</a>`;
+
+const row = (song, lists = []) => `<tr>
+  <td>${escape(title(song))} ${label[song.status] ? `<mark>${label[song.status]}</mark>` : ''}
+    ${lists.length ? `<br><small>${lists.map(list => link(list)).join(', ')}</small>` : ''}</td>
+  <td>${escape(artist(song))}</td>
+  <td>${button(song)}</td></tr>`;
+
+// Every song once, with all playlists it appears in
+const songs = new Map();
+for (const list of playlists) for (const song of list.tracks) {
+  const key = plain(`${artist(song)} ${title(song)}`);
+  if (!songs.has(key)) songs.set(key, { song, lists: new Set() });
+  songs.get(key).lists.add(list);
+}
+
+function show(heading, rows, current) {
+  $('title').textContent = heading;
+  $('rows').innerHTML = rows.join('');
+  for (const a of $('nav').querySelectorAll('a'))
+    a.setAttribute('aria-current', a.hash === `#${current}`);
+}
+
+const desktop = matchMedia('(min-width: 1024px)');
+
+function showPlaylist() {
+  const list = playlists.find(p => p.id === location.hash.slice(1)) ?? playlists[0];
+  $('search').value = '';
+  $('menu').open = desktop.matches;
+  show(list.name, list.tracks.map(song => row(song)), list.id);
+}
+
+function search() {
+  const words = plain($('search').value).split(/\s+/).filter(Boolean);
+  if (!words.length) return showPlaylist();
+  const hits = [...songs].filter(([key]) => words.every(w => key.includes(w))).map(([, hit]) => hit);
+  show(`${hits.length} ${hits.length === 1 ? 'result' : 'results'}`, hits.map(hit => row(hit.song, [...hit.lists])));
+}
+
+$('songs').textContent = [...songs.values()].filter(s => s.song.status !== 'not_live').length;
+$('playlists').textContent = playlists.length;
+$('date').textContent = new Date(config_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+$('date').dateTime = config_date;
+if (opening[0]) {
+  $('opening').innerHTML = `<p>Current opening song<strong>${escape(title(opening[0]))}</strong>${escape(artist(opening[0]))}</p>${button(opening[0], '')}`;
+  $('opening').hidden = false;
+}
+$('nav').innerHTML = `<ul>${playlists.map(list =>
+  `<li>${link(list, `<span>${escape(list.name.replace('Rocket League X ', ''))}</span> <small>${list.tracks.length}</small>`)}</li>`).join('')}</ul>`;
+
+
+const resize = new ResizeObserver(entries => {
+  for (const { target } of entries) target.style.setProperty('--height', `${target.offsetHeight + 32}px`);
+});
+for (const column of $('content').children) resize.observe(column);
+
+$('search').addEventListener('input', search);
+$('nav').addEventListener('click', e => e.target.hash === location.hash && showPlaylist());
+addEventListener('hashchange', () => {
+  showPlaylist();
+  if ($('title').getBoundingClientRect().top < 0) $('content').scrollIntoView();
+});
+desktop.addEventListener('change', () => $('menu').open = desktop.matches);
+showPlaylist();
+</script>
+</body>
+</html>

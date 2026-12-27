@@ -1,0 +1,3 @@
+legendary-gl
+pefile
+capstone

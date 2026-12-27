@@ -1,0 +1,60 @@
+name: Update playlists
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # every Monday, 04:17 UTC
+  workflow_dispatch:         # ...and on demand
+
+permissions:
+  contents: write            # push playlists.js with the built-in token
+
+concurrency: update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore Epic login
+        run: |
+          mkdir -p ~/.config/legendary
+          printf '%s' "$EPIC_USER_JSON" > ~/.config/legendary/user.json
+        env:
+          EPIC_USER_JSON: ${{ secrets.EPIC_USER_JSON }}
+
+      - name: Download the needed game files (~180 MB, not the whole game)
+        run: |
+          legendary install Sugar --base-path "$PWD/_rl" \
+            --prefix TAGame/CookedPCConsole/Coalesced_INT.bin \
+            --prefix TAGame/CookedPCConsole/MX_ \
+            --prefix Binaries/Win64/RocketLeague.exe \
+            --download-only --skip-sdl --yes
+
+      - name: Build playlists.js
+        run: python export.py --root _rl/rocketleague
+
+      - name: Commit playlists.js if it changed
+        run: |
+          if git diff --quiet -- playlists.js; then
+            echo "No change."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update playlists" -- playlists.js
+            git push
+          fi
+
+      # Optional: keep the login fresh without you. Needs a GH_PAT secret
+      # (fine-grained token for this repo with Secrets: read and write).
+      - name: Persist refreshed Epic login
+        if: ${{ secrets.GH_PAT != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: gh secret set EPIC_USER_JSON < ~/.config/legendary/user.json
