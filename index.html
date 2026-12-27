@@ -86,7 +86,8 @@
       <dl>
         <div><dt>Songs</dt><dd id="songs">…</dd></div>
         <div><dt>Playlists</dt><dd id="playlists">…</dd></div>
-        <div><dt>Last update</dt><dd><time id="date">…</time></dd></div>
+        <div><dt>Last new song</dt><dd><time id="content-date">…</time></dd></div>
+        <div><dt>Last checked</dt><dd><time id="checked-date">…</time></dd></div>
       </dl>
     </div>
     <div class="opening" id="opening" hidden></div>
@@ -120,7 +121,7 @@ const $ = id => document.getElementById(id);
 const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-const { config_date, opening, playlists } = data;
+const { content_date, checked_date, opening, playlists } = data;
 
 // Songs that are not live yet have no title, only their internal name
 const title = song => (song.title ?? song.id).replaceAll(':star:', '★').replaceAll(':heart:', '♥');
@@ -175,8 +176,13 @@ function search() {
 
 $('songs').textContent = [...songs.values()].filter(s => s.song.status !== 'not_live').length;
 $('playlists').textContent = playlists.length;
-$('date').textContent = new Date(config_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-$('date').dateTime = config_date;
+const showDate = (id, iso) => {
+  const el = $(id);
+  el.textContent = new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  el.dateTime = iso;
+};
+showDate('content-date', content_date);
+showDate('checked-date', checked_date);
 if (opening[0]) {
   $('opening').innerHTML = `<p>Current opening song<strong>${escape(title(opening[0]))}</strong>${escape(artist(opening[0]))}</p>${button(opening[0], '')}`;
   $('opening').hidden = false;

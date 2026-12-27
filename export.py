@@ -247,17 +247,20 @@ def main():
     config = load_config(args.root / "Binaries/Win64/RocketLeague.exe")
     data = build(config, args.root / "TAGame/CookedPCConsole")
 
-    # Keep "Last update" meaningful: only bump the date when the music actually changed.
-    date = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # checked_date = this run; content_date only moves when the music actually changed.
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    content_date = now
     if args.out.exists():
         old = json.loads(args.out.read_text()[len("const data = "):].rstrip().rstrip(";"))
         if old.get("opening") == data["opening"] and old.get("playlists") == data["playlists"]:
-            date = old["config_date"]
-    args.out.write_text("const data = " + json.dumps({"config_date": date, **data},
-                        indent=1, ensure_ascii=False) + ";\n", encoding="utf-8")
+            content_date = old.get("content_date") or old.get("config_date") or now
+    args.out.write_text("const data = " + json.dumps(
+        {"content_date": content_date, "checked_date": now, **data},
+        indent=1, ensure_ascii=False) + ";\n", encoding="utf-8")
 
     songs = [t for p in data["playlists"] for t in p["tracks"]]
-    print(f"{len(data['playlists'])} playlists, {len(songs)} entries -> {args.out.name} (date {date})")
+    print(f"{len(data['playlists'])} playlists, {len(songs)} entries -> {args.out.name} "
+          f"(new song {content_date}, checked {now})")
     for t in songs:
         if t["status"] != "live" or not (t["title"] and t["artist"]):
             print(f"  {t['status']:9} {t['id']}" + ("" if t["title"] and t["artist"] else "  (no title/artist)"))
